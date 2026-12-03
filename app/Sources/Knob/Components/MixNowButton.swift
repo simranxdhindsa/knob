@@ -72,6 +72,11 @@ struct PlayerMoreMenu: View {
             }
             if let track = model.nowPlaying {
                 Section {
+                    if let song = model.songId(of: track) {
+                        Button { model.toggleLike(song) } label: {
+                            Label(model.isLiked(song) ? "Unlike" : "Like", systemImage: model.isLiked(song) ? "heart.slash" : "heart")
+                        }
+                    }
                     Button(role: .destructive) { model.remove(ids: [track.id]) } label: {
                         Label("Take Out of Queue", systemImage: "minus.circle")
                     }

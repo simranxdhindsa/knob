@@ -177,6 +177,11 @@ struct KnobShiftQueue: View {
                             Button { model.playNext(ids: ids) } label: {
                                 Label(ids.count == 1 ? "Play Next" : "Play \(ids.count) Songs Next", systemImage: "text.insert").labelStyle(.titleAndIcon)
                             }
+                            if ids.count == 1, let track = model.tracks.first(where: { ids.contains($0.id) }), let song = model.songId(of: track) {
+                                Button { model.toggleLike(song) } label: {
+                                    Label(model.isLiked(song) ? "Unlike" : "Like", systemImage: model.isLiked(song) ? "heart.slash" : "heart").labelStyle(.titleAndIcon)
+                                }
+                            }
                             Button {
                                 selection.subtract(ids)
                                 model.remove(ids: ids)
@@ -243,6 +248,12 @@ struct KnobShiftQueue: View {
                 if track != nil {
                     Button { model.playNext(ids: [id]) } label: { Label("Play Next", systemImage: "text.insert") }
                         .tint(Palette.accent)
+                }
+                if let track, let song = model.songId(of: track) {
+                    Button { model.toggleLike(song) } label: {
+                        Label(model.isLiked(song) ? "Unlike" : "Like", systemImage: model.isLiked(song) ? "heart.slash" : "heart")
+                    }
+                    .tint(Palette.accent.opacity(0.7))
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {

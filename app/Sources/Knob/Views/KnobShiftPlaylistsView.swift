@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The Playlists view, in the queue's place from the queue's playlists button: every Spotify and
-/// YouTube playlist, and once one is opened its songs, with Play all, Add all and a plus on each
-/// song. Imports and syncs fill playlists rather than the queue, so this is where their songs are
+/// The Library, in the queue's place from the queue's library button: All Songs and Liked Songs,
+/// then every Spotify and YouTube playlist and album (a song added on its own lives in All Songs),
+/// and once one is opened its songs, with Play all, Add all and a plus on each song. Imports and syncs fill playlists rather than the queue, so this is where their songs are
 /// picked. On the Mac the list is the playlist rows with Update, Retry and Remove
 /// (KnobShiftPlaylistRows); the iPhone, which gets its songs by syncing, lists them plainly.
 struct KnobShiftPlaylistsView: View {
@@ -14,8 +14,8 @@ struct KnobShiftPlaylistsView: View {
 
     var body: some View {
         Group {
-            if openId == Self.allSongs {
-                KnobShiftPlaylistDetail(model: model, playlist: nil) {
+            if openId == Self.allSongs || openId == Self.liked {
+                KnobShiftPlaylistDetail(model: model, playlist: nil, liked: openId == Self.liked) {
                     withAnimation(Motion.gentle) { openId = nil }
                 }
                 .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -31,7 +31,10 @@ struct KnobShiftPlaylistsView: View {
                     .padding(.top, 4)
             } else {
                 VStack(spacing: 6) {
-                    if !model.playlists.isEmpty { allSongsRow }
+                    if !model.playlists.isEmpty {
+                        libraryRow("All Songs", symbol: "music.note", id: Self.allSongs)
+                        libraryRow("Liked Songs", symbol: "heart.fill", id: Self.liked)
+                    }
                     list
                 }
                 .transition(.opacity)
@@ -46,7 +49,7 @@ struct KnobShiftPlaylistsView: View {
         #else
         ScrollView {
             VStack(spacing: 6) {
-                ForEach(model.playlists) { playlist in phoneRow(playlist) }
+                ForEach(model.libraryPlaylists) { playlist in phoneRow(playlist) }
             }
         }
         .scrollIndicators(.never)
@@ -58,15 +61,15 @@ struct KnobShiftPlaylistsView: View {
         withAnimation(Motion.gentle) { openId = playlist.id }
     }
 
-    /// Opens every playlist's songs together, in the same screen as a single playlist.
-    private var allSongsRow: some View {
+    /// All Songs or Liked Songs, opened in the same screen as a single playlist.
+    private func libraryRow(_ title: String, symbol: String, id: String) -> some View {
         Button {
             Haptics.tick()
-            withAnimation(Motion.gentle) { openId = Self.allSongs }
+            withAnimation(Motion.gentle) { openId = id }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "music.note").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.accent).frame(width: 18)
-                Text("All Songs").font(.system(size: 12, weight: .semibold)).foregroundStyle(surface.text)
+                Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.accent).frame(width: 18)
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(surface.text)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(surface.tertiary)
             }
@@ -76,10 +79,10 @@ struct KnobShiftPlaylistsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("All Songs")
+        .accessibilityLabel(title)
     }
 
-    private static let allSongs = "all songs"
+    private static let allSongs = "all songs", liked = "liked songs"
 
     #if os(iOS)
     private func phoneRow(_ playlist: KnobShiftPlaylist) -> some View {
@@ -107,9 +110,9 @@ struct KnobShiftPlaylistsView: View {
     #endif
 
     #if os(macOS)
-    private static let emptyHint = "No playlists yet. Add a Spotify or YouTube playlist from ADD MUSIC, and its songs wait here until you add them."
+    private static let emptyHint = "Your library is empty. Add songs or a Spotify or YouTube playlist from ADD MUSIC, and they wait here until you add them."
     #else
-    private static let emptyHint = "No playlists yet. Sync from your Mac, and its playlists wait here until you add their songs."
+    private static let emptyHint = "Your library is empty. Sync from your Mac, and its songs and playlists wait here until you add them."
     #endif
 }
 
@@ -120,7 +123,11 @@ struct KnobShiftPlaylistDetail: View {
     @ObservedObject var model: KnobShiftModel
     /// nil lists every playlist's songs together, with shuffle in the header.
     let playlist: KnobShiftPlaylist?
+    /// With no playlist: Liked Songs instead of All Songs.
+    var liked = false
     var onBack: () -> Void
+    /// Hearts redraw when a song is liked anywhere.
+    @ObservedObject private var likes = KnobShiftLikes.shared
     /// The song whose YouTube matches are open, one at a time.
     @State private var pasting: String?
     @Environment(\.surface) private var surface
@@ -132,9 +139,10 @@ struct KnobShiftPlaylistDetail: View {
     #endif
 
     var body: some View {
-        let songs = playlist.map(model.playlistSongs) ?? model.allPlaylistSongs()
+        let songs = playlist.map(model.playlistSongs) ?? (liked ? model.likedSongs() : model.allPlaylistSongs())
         let ready = songs.filter { $0.url != nil }
         let fresh = ready.filter { !model.isQueued($0.url!) }
+        let spotify = model.spotifyLikedIds
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Button(action: onBack) {
@@ -142,9 +150,9 @@ struct KnobShiftPlaylistDetail: View {
                         .foregroundStyle(surface.secondary).frame(width: 28, height: 28).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("All playlists")
+                .accessibilityLabel("Library")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(playlist.map(Self.title) ?? "All Songs").font(.system(size: Self.nameSize + 1, weight: .semibold)).foregroundStyle(surface.text).lineLimit(1)
+                    Text(playlist.map(Self.title) ?? (liked ? "Liked Songs" : "All Songs")).font(.system(size: Self.nameSize + 1, weight: .semibold)).foregroundStyle(surface.text).lineLimit(1)
                     Text("\(ready.count) of \(songs.count) songs ready").font(.system(size: Self.detailSize)).foregroundStyle(surface.tertiary)
                 }
                 Spacer(minLength: 0)
@@ -158,7 +166,7 @@ struct KnobShiftPlaylistDetail: View {
                     .help("Try every song that did not download again")
                 }
                 #endif
-                if playlist == nil {
+                if playlist == nil, !liked {
                     Button {
                         Haptics.mark()
                         Task { await model.playAllSongsQueue(ready) }
@@ -175,7 +183,7 @@ struct KnobShiftPlaylistDetail: View {
             HStack(spacing: 8) {
                 // In All Songs, Play All starts the All Songs queue and leaves the user's queue alone.
                 action("PLAY ALL", symbol: "play.fill", filled: true) {
-                    Task { if playlist == nil { await model.playAllSongsQueue(ready, shuffled: false) } else { await model.play(ready) } }
+                    Task { if playlist == nil, !liked { await model.playAllSongsQueue(ready, shuffled: false) } else { await model.play(ready) } }
                 }
                     .disabled(ready.isEmpty)
                 action(fresh.isEmpty ? "ALL IN QUEUE" : "ADD \(fresh.count) TO QUEUE", symbol: fresh.isEmpty ? "checkmark" : "plus", filled: false) {
@@ -186,7 +194,7 @@ struct KnobShiftPlaylistDetail: View {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                        row(song, number: index + 1)
+                        row(song, number: index + 1, spotify: spotify)
                         #if os(macOS)
                         if pasting == song.id {
                             KnobShiftSongMatches(model: model, song: song) {
@@ -219,8 +227,9 @@ struct KnobShiftPlaylistDetail: View {
         .buttonStyle(.plain)
     }
 
-    private func row(_ song: KnobShiftPlaylistSong, number: Int) -> some View {
+    private func row(_ song: KnobShiftPlaylistSong, number: Int, spotify: Set<String>) -> some View {
         let queued = song.url.map(model.isQueued) ?? false
+        let liked = likes.isLiked(song.id, spotify: spotify)
         return HStack(spacing: 10) {
             Text("\(number)").font(.system(size: Self.detailSize, weight: .medium).monospacedDigit())
                 .foregroundStyle(surface.tertiary).frame(width: 22, alignment: .trailing)
@@ -232,6 +241,7 @@ struct KnobShiftPlaylistDetail: View {
                 }
             }
             Spacer(minLength: 6)
+            if song.url != nil { heart(song, on: liked) }
             trailing(song, queued: queued)
         }
         .padding(.horizontal, 6)
@@ -245,11 +255,40 @@ struct KnobShiftPlaylistDetail: View {
         .contextMenu {
             if song.url != nil {
                 Button { Task { await model.play([song]) } } label: { Label("Play Now", systemImage: "play.fill") }
+                Button { Task { await model.playNext([song]) } } label: { Label("Play Next", systemImage: "text.insert") }
                 if !queued {
-                    Button { Task { await model.addToQueue([song]) } } label: { Label("Add to Queue", systemImage: "plus") }
+                    Button { Task { await model.addToQueue([song]) } } label: { Label("Play Last", systemImage: "text.append") }
                 }
+                Button { model.toggleLike(song.id) } label: {
+                    Label(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart")
+                }
+                #if os(macOS)
+                // A song added on its own has no playlist row to remove it from. Recently
+                // Removed keeps it for 30 days.
+                if let single = model.playlists.first(where: { $0.kind == .song && $0.spotifyOrder.contains(song.id) }) {
+                    Divider()
+                    Button(role: .destructive) { model.removePlaylist(single) } label: {
+                        Label("Remove from Library", systemImage: "trash")
+                    }
+                }
+                #endif
             }
         }
+    }
+
+    private func heart(_ song: KnobShiftPlaylistSong, on: Bool) -> some View {
+        Button {
+            Haptics.tick()
+            model.toggleLike(song.id)
+        } label: {
+            Image(systemName: on ? "heart.fill" : "heart")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(on ? Palette.accent : surface.tertiary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "Unlike \(song.name)" : "Like \(song.name)")
     }
 
     @ViewBuilder private func trailing(_ song: KnobShiftPlaylistSong, queued: Bool) -> some View {
@@ -284,8 +323,11 @@ struct KnobShiftPlaylistDetail: View {
         }
     }
 
-    /// Spotify names sometimes carry spaces around them.
-    static func title(_ playlist: KnobShiftPlaylist) -> String { playlist.name.trimmingCharacters(in: .whitespaces) }
+    /// Spotify names sometimes carry spaces around them. The Spotify import of Liked Songs is
+    /// named apart from the library's own Liked Songs, which takes it in with Knob's hearts.
+    static func title(_ playlist: KnobShiftPlaylist) -> String {
+        playlist.kind == .liked ? "Spotify Liked Songs" : playlist.name.trimmingCharacters(in: .whitespaces)
+    }
 
     static func icon(_ kind: KnobShiftPlaylist.Kind) -> String {
         switch kind {
