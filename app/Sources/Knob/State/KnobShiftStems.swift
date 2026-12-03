@@ -198,7 +198,10 @@ enum KnobShiftStems {
                 let magnitudes = spectra[channel][start + frame].magnitudes
                 return (0..<bins).map { bin in
                     let voice = read(channel * outStrides[1] + bin * outStrides[2] + frame * outStrides[3])
-                    return min(max(voice / (magnitudes[bin] + 1e-8), 0), 1)
+                    // An invalid model value slips through min and max, and one invalid sample
+                    // stuck the deck's sound until relaunch: no voice there instead.
+                    let share = voice / (magnitudes[bin] + 1e-8)
+                    return share.isNaN ? 0 : min(max(share, 0), 1)
                 }
             }
         }

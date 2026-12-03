@@ -104,6 +104,11 @@ enum KnobShiftAnalysisCheck {
             let stems = try KnobShiftStems.separate(file, from: start, length: length)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for (name, buffer) in [("vocals", stems.vocals), ("music", stems.music)] {
+                // One invalid sample in a part stuck the deck and Knob's sound until relaunch.
+                let invalid = (0..<2).reduce(0) { sum, channel in
+                    sum + (0..<Int(buffer.frameLength)).filter { !buffer.floatChannelData![channel][$0].isFinite }.count
+                }
+                guard invalid == 0 else { fail("the \(name) part has \(invalid) invalid samples") }
                 let url = folder.appendingPathComponent("\(file.deletingPathExtension().lastPathComponent) \(name).wav")
                 let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: buffer.format.sampleRate,
                                                AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16]

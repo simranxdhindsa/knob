@@ -1,6 +1,8 @@
 #include "float32-engine.h"
 #include "portable-runtime.h"
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 namespace knob {
 Float32Engine::Float32Engine() : dsp_(std::make_unique<KnobDsp>()) {}
 Float32Engine::~Float32Engine() = default;
@@ -44,6 +46,18 @@ bool Float32Engine::process(const float *input, float *output, std::size_t frame
     auto bytes = frames * channels_ * sizeof(float);
     if (source != destination && (source < destination ? destination - source : source - destination) < bytes)
         return false;
+    // One NaN or infinity reaching the effects stays in their filter memory for good: a channel
+    // went silent or the sound changed until relaunch. Such a sample becomes silence instead;
+    // finite input is untouched.
+    const std::size_t count = frames * channels_;
+    for (std::size_t i = 0; i < count; ++i) {
+        if (std::isfinite(input[i])) continue;
+        if (output != input) std::memmove(output, input, bytes);
+        for (std::size_t j = i; j < count; ++j)
+            if (!std::isfinite(output[j])) output[j] = 0;
+        input = output;
+        break;
+    }
     return dsp_->processAudio(reinterpret_cast<short *>(const_cast<float *>(input)),
         reinterpret_cast<short *>(output), static_cast<int>(frames), 0) == 0;
 }

@@ -37,6 +37,16 @@ static bool render(int rate, int channels, const std::string& preset) {
         assert(engine.process(input.data(), output.data(), 4096));
         for (float sample : output) assert(std::isfinite(sample));
     }
+    // One invalid sample once stuck the effects until relaunch: it must sound exactly like silence.
+    Float32Engine poisoned, clean;
+    for (auto* each : {&poisoned, &clean}) { assert(each->prepare(rate, channels) && each->loadPreset(preset)); each->setPower(true); }
+    std::vector<float> bad(4096 * channels), good(bad.size()), badOut(bad.size()), goodOut(bad.size());
+    for (size_t block = 0; block < 4; ++block) {
+        for (size_t i = 0; i < bad.size(); ++i) bad[i] = good[i] = float(0.1 * std::sin(0.05 * double(block * bad.size() + i)));
+        if (block == 1) { bad[0] = NAN; bad[1] = INFINITY; good[0] = good[1] = 0; }
+        assert(poisoned.process(bad.data(), badOut.data(), 4096) && clean.process(good.data(), goodOut.data(), 4096));
+        assert(std::memcmp(badOut.data(), goodOut.data(), badOut.size() * sizeof(float)) == 0);
+    }
     return changed;
 }
 int main(int argc, char** argv) {
