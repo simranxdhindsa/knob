@@ -36,6 +36,14 @@ enum PrecisionStartupTests {
         _ = wrap.move(to: point(179))
         near(wrap.move(to: point(-179)), 0.5 + 2 / 270)
 
+        // An engine the supervisor restarted on its own: the panel reads it again, once.
+        precondition(EngineState.restarted(frames: 100, lastFrames: 9_000, bands: 10, lastBands: 10, wanted: 10))
+        precondition(!EngineState.restarted(frames: 9_100, lastFrames: 9_000, bands: 10, lastBands: 10, wanted: 10))
+        precondition(!EngineState.restarted(frames: 100, lastFrames: nil, bands: 10, lastBands: nil, wanted: 10))
+        precondition(EngineState.restarted(frames: 9_100, lastFrames: 9_000, bands: 31, lastBands: 10, wanted: 10))
+        precondition(!EngineState.restarted(frames: 9_100, lastFrames: 9_000, bands: 31, lastBands: 31, wanted: 10))
+        precondition(!EngineState.restarted(frames: nil, lastFrames: nil, bands: 0, lastBands: nil, wanted: 10))
+
         let locale = Locale(identifier: "en_US")
         for bad in ["", "NaN", "inf", "1e999", "100.1", "-0.1", "25abc", "1,000"] {
             precondition(NumericEntry.parse(bad, range: 0...100, locale: locale) == nil, bad)

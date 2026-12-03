@@ -98,6 +98,10 @@ final class KnobModel: ObservableObject {
 
     /// Counts open panels: the menu bar panel, plus the dev window in dev mode.
     private var openPanels = 0
+    /// What the last poll saw, to notice an engine that restarted on its own (see `poll`).
+    private var lastRenderedFrames: Double?
+    private var lastBandCount: Int?
+    private var engineRestarted = false
 
     func panelOpened() {
         openPanels += 1
@@ -123,6 +127,10 @@ final class KnobModel: ObservableObject {
             apply(EngineState(json: try await engine.send("getState", [:])), includeControls: true)
             connection = .online
             await keepTenBands()
+            // A fresh start: the next poll sets the baseline, and a band count that couldn't be
+            // fixed doesn't ask for another refresh.
+            lastRenderedFrames = nil
+            lastBandCount = eq.count
         } catch {
             connection = .offline
         }
@@ -145,8 +153,30 @@ final class KnobModel: ObservableObject {
             if connection == .offline { try? await Task.sleep(for: .seconds(2)) }
             return
         }
-        do { apply(EngineState(json: try await engine.send("getState", [:])), includeControls: editing == 0 && pending.isEmpty) }
-        catch { connection = .offline }
+        do {
+            let state = EngineState(json: try await engine.send("getState", [:]))
+            // The supervisor can quietly restart a stuck engine, which comes up with 31 EQ bands
+            // while the panel keeps its old state.
+            if EngineState.restarted(frames: state.renderedFrames, lastFrames: lastRenderedFrames,
+                                     bands: state.eq.count, lastBands: lastBandCount, wanted: Self.eqBands) {
+                engineRestarted = true
+            }
+            lastRenderedFrames = state.renderedFrames
+            lastBandCount = state.eq.count
+            let untouched = editing == 0 && pending.isEmpty
+            // Read everything again, as on connecting, but never under a hand on a knob.
+            if engineRestarted, untouched {
+                engineRestarted = false
+                KnobShiftLog.append(stage: "POWER", message: "The engine restarted, so the panel reads it again.")
+                await refresh()
+                return
+            }
+            apply(state, includeControls: untouched)
+        }
+        catch {
+            connection = .offline
+            lastRenderedFrames = nil
+        }
     }
 
     private func apply(_ state: EngineState, includeControls: Bool) {

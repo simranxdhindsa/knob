@@ -3,6 +3,19 @@
 What's new in each version of Knob, written for people who use it: new features first, then
 fixes. Knob updates itself, so installed copies get every version below on their own.
 
+## 5.0
+
+Knob 5.0 makes the panel's dropdowns open every time.
+
+### New features
+
+- The Output and Preset dropdowns open as a card in Knob's own style, with the current choice ticked
+
+### Fixes
+
+- Clicking Output or Preset in the Knob panel now always opens the list, so you can switch to a monitor or speakers from Knob itself
+- When Knob's sound engine restarts by itself, the panel catches up, so the equalizer keeps its 10 bands and the outputs stay current
+
 ## 4.1
 
 Knob 4.1 keeps the orange microphone dot away, makes low volumes easier to hear, and adds a Playlists view.
