@@ -269,7 +269,13 @@ final class KnobShiftDeck {
             unit.bypass = true
             unit.reset()
         }
+        // The other units' memory too: one invalid sample kept every later song on this deck
+        // sounding crushed until relaunch.
+        for unit in [stretch, filter, voiceStretch, voiceSquash, voiceMuffle, voiceRoom] as [AVAudioUnit] { unit.reset() }
     }
+
+    /// The rate the song plays through the speed unit at, which sets how late it comes out.
+    var speedUnitRate: Double { stretch.outputFormat(forBus: 0).sampleRate }
 
     /// 0 keeps the full bass, 1 removes it (used to swap basslines during a blend).
     var bassCut: Double = 0 { didSet { updateFilter() } }
