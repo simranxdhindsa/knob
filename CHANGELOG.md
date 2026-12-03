@@ -14,6 +14,7 @@ Knob 5.0 makes the panel's dropdowns open every time.
 ### Fixes
 
 - Clicking Output or Preset in the Knob panel now always opens the list, so you can switch to a monitor or speakers from Knob itself
+- When Knob's sound engine restarts by itself, the panel catches up, so the equalizer keeps its 10 bands and the outputs stay current
 
 ## 4.1
 

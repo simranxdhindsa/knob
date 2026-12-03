@@ -11,6 +11,9 @@ struct EngineState {
     var routingActive = false
     var peakLeft = 0.0
     var peakRight = 0.0
+    /// Frames played since the engine's audio started. Only grows while the same audio runs.
+    /// Nil when the engine doesn't say (the iPhone's, the demo).
+    var renderedFrames: Double?
 
     init() {}
 
@@ -27,6 +30,16 @@ struct EngineState {
         routingActive = root["routingActive"] as? Bool ?? false
         peakLeft = (metrics["peakLeft"] as? NSNumber)?.doubleValue ?? 0
         peakRight = (metrics["peakRight"] as? NSNumber)?.doubleValue ?? 0
+        renderedFrames = (metrics["renderedFrames"] as? NSNumber)?.doubleValue
+    }
+
+    /// Whether the engine restarted on its own since the last poll: its played count went back
+    /// (an output switch restarts it too, and a refresh then does no harm), or it shows a new band
+    /// count other than Knob's, as a restarted engine does with its built in 31. A count that
+    /// stays wrong asks only once, so a band switch that fails can't refresh on every poll.
+    static func restarted(frames: Double?, lastFrames: Double?, bands: Int, lastBands: Int?, wanted: Int) -> Bool {
+        if let frames, let lastFrames, frames < lastFrames { return true }
+        return bands > 0 && bands != wanted && bands != lastBands
     }
 
     private static func numbers(_ value: Any?) -> [Double] {
