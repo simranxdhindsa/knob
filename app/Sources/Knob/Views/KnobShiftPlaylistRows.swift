@@ -19,18 +19,19 @@ struct KnobShiftPlaylistRows: View {
     @State private var showRemoved = false
 
     var body: some View {
+        let shown = model.libraryPlaylists
         if !model.playlists.isEmpty || !model.removedPlaylists.isEmpty {
             // Up to three rows show in full; more scroll inside the same height, so the queue
             // below keeps its room.
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(model.playlists) { playlist in row(playlist) }
+                    ForEach(shown) { playlist in row(playlist) }
                     if !model.removedPlaylists.isEmpty { removedSection }
                 }
             }
             .scrollIndicators(.never)
-            .frame(maxHeight: !fills && model.playlists.count + (showRemoved ? model.removedPlaylists.count : 0) > 3 ? 150 : nil)
-            .fixedSize(horizontal: false, vertical: !fills && model.playlists.count + (showRemoved ? model.removedPlaylists.count : 0) <= 3)
+            .frame(maxHeight: !fills && shown.count + (showRemoved ? model.removedPlaylists.count : 0) > 3 ? 150 : nil)
+            .fixedSize(horizontal: false, vertical: !fills && shown.count + (showRemoved ? model.removedPlaylists.count : 0) <= 3)
             .confirmationDialog("Remove \(confirmRemove?.name ?? "this playlist")?", isPresented: Binding(
                 get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }), titleVisibility: .visible) {
                 Button("Remove", role: .destructive) { if let playlist = confirmRemove { model.removePlaylist(playlist) } }
@@ -59,7 +60,7 @@ struct KnobShiftPlaylistRows: View {
                 Image(systemName: KnobShiftPlaylistDetail.icon(playlist.kind)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.accent)
                     .frame(width: 16)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(playlist.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(surface.text).lineLimit(1)
+                    Text(KnobShiftPlaylistDetail.title(playlist)).font(.system(size: 11, weight: .semibold)).foregroundStyle(surface.text).lineLimit(1)
                     if let progress {
                         KnobShiftImportBar(progress: progress, compact: true)
                     } else {

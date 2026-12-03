@@ -3,6 +3,18 @@
 What's new in each version of Knob, written for people who use it: new features first, then
 fixes. Knob updates itself, so installed copies get every version below on their own.
 
+## 5.1
+
+Knob 5.1 turns Playlists into a Library, with Liked Songs and an easier way to line up what plays next.
+
+### New features
+
+- Playlists is now your Library: All Songs and Liked Songs sit at the top, above your playlists
+- Heart any song to keep it in Liked Songs. Your Spotify Liked Songs show there too, and the Spotify import itself is now called Spotify Liked Songs
+- Play Next and Play Last in a song's menu add it to the queue straight after the current song or at the end
+- Like the playing song from the player's menu, or swipe a song in the iPhone queue to like it
+- A single song added from a link no longer becomes a playlist of its own. Once it has downloaded it lives in All Songs, and on the Mac Remove from Library takes it out again
+
 ## 5.0
 
 Knob 5.0 makes the panel's dropdowns open every time.

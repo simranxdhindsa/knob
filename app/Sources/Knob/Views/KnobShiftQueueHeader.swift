@@ -45,10 +45,10 @@ struct KnobShiftQueueHeader: View {
 
     private var topRow: some View {
         HStack {
-            Text(showingPlaylists ? "PLAYLISTS" : (model.playingAllSongs ? "ALL SONGS" : "QUEUE")).font(.system(size: 9, weight: .bold)).tracking(0.9).foregroundStyle(surface.tertiary)
+            Text(showingPlaylists ? "LIBRARY" : (model.playingAllSongs ? "ALL SONGS" : "QUEUE")).font(.system(size: 9, weight: .bold)).tracking(0.9).foregroundStyle(surface.tertiary)
                 .lineLimit(1).fixedSize()
             if showingPlaylists, !model.playlists.isEmpty {
-                Text("\(model.playlists.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(surface.tertiary)
+                Text("\(model.libraryPlaylists.count)").font(.system(size: 9, weight: .bold)).foregroundStyle(surface.tertiary)
             }
             Spacer()
             playlistsButton
@@ -147,8 +147,8 @@ struct KnobShiftQueueHeader: View {
                 .background(Capsule().fill(showingPlaylists ? Palette.accent.opacity(0.14) : .clear))
         }
         .buttonStyle(.plain)
-        .help(showingPlaylists ? "Back to the queue" : "Playlists")
-        .accessibilityLabel(showingPlaylists ? "Back to the queue" : "Playlists")
+        .help(showingPlaylists ? "Back to the queue" : "Library")
+        .accessibilityLabel(showingPlaylists ? "Back to the queue" : "Library")
         .padding(.trailing, 2)
     }
 
