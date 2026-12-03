@@ -39,6 +39,8 @@ final class KnobShiftScratch {
         var renderHost: UInt64 = 0
         var renderPosition = 0.0
         var renderSpeed = 0.0
+        /// Frames per block the live engine asks for: the deck's speed unit delay depends on it.
+        var blockFrames = 0
         var handled = 0
         var position = 0.0
         var speed = 0.0
@@ -88,6 +90,7 @@ final class KnobShiftScratch {
     var time: TimeInterval { shared.pointee.position / fileRate }
     var speed: Double { shared.pointee.speed }
     var requestCount: Int { shared.pointee.requests }
+    var blockFrames: Int { shared.pointee.blockFrames }
 
     /// A moment from now, as a host time, and where in the song the record will be then, with
     /// the motor still closing on `speed`. Nil until the audio thread has said when it plays.
@@ -210,6 +213,7 @@ final class KnobShiftScratch {
     /// false when it wrote nothing because it is silent.
     @inline(__always)
     static func render(_ s: UnsafeMutablePointer<Shared>, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int, host: UInt64 = 0) -> Bool {
+        s.pointee.blockFrames = frames
         let cutAt = s.pointee.cutAtHost
         let pastCut = cutAt != 0 && host != 0 && host >= cutAt
         guard let song = s.pointee.song?.pointee, song.frames > 3, s.pointee.level > 0.0005 || (s.pointee.targetLevel > 0 && !pastCut) else {

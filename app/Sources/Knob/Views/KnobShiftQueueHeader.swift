@@ -245,6 +245,8 @@ struct QueueSelectionBar: View {
 struct QueueJumpButton: View {
     /// How far the arrow shoots when pressed.
     private static let shot: CGFloat = 9
+    /// A round button, a full finger's width on iPhone.
+    private static let size: CGFloat = QueueRowStyle.tap > 30 ? QueueRowStyle.tap : 30
 
     /// Which way the playing song is: true when it is above what is on screen.
     let above: Bool
@@ -258,19 +260,15 @@ struct QueueJumpButton: View {
             action()
             shoot()
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: above ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .bold))
-                    .offset(y: shooting ? (above ? -Self.shot : Self.shot) : 0)
-                    .opacity(shooting ? 0 : 1)
-                Text("PLAYING").font(.system(size: 9, weight: .bold)).tracking(0.6)
-            }
-            .foregroundStyle(Palette.accent)
-            .padding(.horizontal, 12)
-            .frame(height: QueueRowStyle.tap > 30 ? QueueRowStyle.tap : 26)
-            .background(Capsule().fill(.ultraThinMaterial))
-            .overlay(Capsule().stroke(Palette.accent.opacity(0.5), lineWidth: 1))
-            .shadow(color: Palette.accentGlow.opacity(0.35), radius: 6)
-            .contentShape(Capsule())
+            Image(systemName: above ? "arrow.up" : "arrow.down").font(.system(size: 12, weight: .bold))
+                .offset(y: shooting ? (above ? -Self.shot : Self.shot) : 0)
+                .opacity(shooting ? 0 : 1)
+                .foregroundStyle(Palette.accent)
+                .frame(width: Self.size, height: Self.size)
+                .background(Circle().fill(.ultraThinMaterial))
+                .overlay(Circle().stroke(Palette.accent.opacity(0.5), lineWidth: 1))
+                .shadow(color: Palette.accentGlow.opacity(0.35), radius: 6)
+                .contentShape(Circle())
         }
         .buttonStyle(QueueJumpPress())
         .help("Scroll to the song that is playing")
