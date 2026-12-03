@@ -133,6 +133,12 @@ enum KnobShiftScratchCheck {
         _ = play(swapped, seconds: 0.01)
         expect(swapped.isCaughtUp && abs(swapped.time - 0.51) < 0.01, "the audio thread picks the move up at its next block")
 
+        // Letting go left a gap this long: the deck's sound came out after the record cut out.
+        for block in [256, 512, 1024] {
+            let delay = KnobShiftTurntable.speedUnitDelay(rate: rate, block: block) * rate
+            expect(delay > 2_000 && delay < 8_000, String(format: "the deck's speed unit delay is measured in %d frame blocks (%.0f samples)", block, delay))
+        }
+
         let deck = KnobShiftVinylGeometry(center: CGPoint(x: 300, y: 200), diameter: 340)
         var roundTrip = 0.0, rightHalf = true
         for step in 0...100 {

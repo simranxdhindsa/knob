@@ -44,7 +44,7 @@ Knob 4.1 keeps the orange microphone dot away, makes low volumes easier to hear,
 
 - On the record deck you can pick up the arm anywhere on it, its bend and its head included, instead of turning the record by mistake
 - Lifting the arm stops the record, and setting it down brings the record and the song back up to speed together
-- The song carries on cleanly after you scratch the record or drop the arm, with no stutter or short silence
+- The song carries on cleanly after you scratch the record or drop the arm, with no stutter or short silence, and letting go of a spinning record no longer leaves a moment of silence
 - During a KnobMix the arm plays the song coming in instead of waiting off the record
 - The arm waits for the new record to come out, then swings across and lowers onto it, starting right at the outer edge
 - Moving the arm is more precise, so it lands where you want in the song
@@ -64,6 +64,8 @@ Knob 4.1 keeps the orange microphone dot away, makes low volumes easier to hear,
 - A Spotify playlist that Spotify is slow to give no longer leaves the import stuck on Reading
 - A KnobMix now lasts 10 seconds at most and builds up smoothly instead of all at once
 - Songs no longer sound crushed or muffled after a KnobMix, and a sung mix hands over to the new song without a click
+- Songs no longer stay crushed until you restart KnobShift after a KnobMix, and Next or Previous always plays the new song clean
+- The button that takes you back to the playing song in the queue is now a small round arrow
 - A paused song's Lock Screen card goes away after 10 seconds
 - Listen Together menu items stay open instead of closing at once
 - The time on iPhone no longer freezes at 0:00 after you turn the phone while touching the screen

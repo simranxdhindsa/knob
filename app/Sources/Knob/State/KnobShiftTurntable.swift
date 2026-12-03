@@ -20,6 +20,9 @@ final class KnobShiftTurntable: ObservableObject {
     /// The deck is told to start this far ahead, long enough for it to be ready, and the record
     /// cuts out at that same moment, so the song never doubles up or drops out.
     private static let handoverLead = 0.12
+    /// Measured live on the Mac, the deck came in up to 2 ms after its measured delay; 6 ms of
+    /// overlap left no gap in ten tries, with the song never getting louder.
+    private static let overlap = 0.006
     /// With the arm lifted the platter runs down to a stop over about half a second.
     private static let runDown = 5.0
 
@@ -35,6 +38,10 @@ final class KnobShiftTurntable: ObservableObject {
 
     private let scratch: KnobShiftScratch
     private let node: AVAudioSourceNode
+    /// How late the deck's sound comes out after it starts, by the speed unit's rate. The speed
+    /// unit holds the song back 75 to 85 ms while reporting no delay at all, and the record used
+    /// to cut out at the start, leaving that much silence on letting go.
+    private var deckDelays: [Double: TimeInterval] = [:]
     private var attached = false
     /// How many decks are on screen. A new one can appear before the old one has gone, when a
     /// switch is flipped quickly, and the old one leaving mustn't unplug the new one.
@@ -76,6 +83,55 @@ final class KnobShiftTurntable: ObservableObject {
             MainActor.assumeIsolated { self?.giveBackMemory() }
         }
         #endif
+    }
+
+    private var speedUnitRate: Double {
+        model.primaryDeck.speedUnitRate > 0 ? model.primaryDeck.speedUnitRate : scratch.outputRate
+    }
+
+    /// Measures the deck's delay off the main thread while a hand is down, ready for letting go,
+    /// in the blocks the live engine is using then, resampled to the speed unit's rate.
+    private func measureDeckDelay() {
+        let rate = speedUnitRate
+        guard deckDelays[rate] == nil else { return }
+        let block = max(Int((Double(scratch.blockFrames > 0 ? scratch.blockFrames : 512) * rate / scratch.outputRate).rounded()), 64)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let measured = Self.speedUnitDelay(rate: rate, block: block)
+            // A failed measurement is tried again next time rather than kept.
+            guard measured > 0 else { return }
+            await MainActor.run { self?.deckDelays[rate] = measured }
+        }
+    }
+
+    /// Plays sound through the deck's speed unit, offline, in blocks of the live engine's size,
+    /// after the silence it sits in while a hand holds the record, and times how long the sound
+    /// takes to come out: 3584 to 4032 samples at 48 kHz, more at 96 kHz. 0 if it can't be measured.
+    /// Safe off the main thread: it builds its own engine.
+    nonisolated static func speedUnitDelay(rate: Double, block: Int) -> TimeInterval {
+        let engine = AVAudioEngine(), player = AVAudioPlayerNode(), stretch = AVAudioUnitTimePitch()
+        defer { engine.stop() }
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2),
+              let tone = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16_384) else { return 0 }
+        tone.frameLength = tone.frameCapacity
+        for channel in 0..<2 { for frame in 0..<Int(tone.frameLength) { tone.floatChannelData![channel][frame] = 0.5 } }
+        engine.attach(player)
+        engine.attach(stretch)
+        engine.connect(player, to: stretch, format: format)
+        engine.connect(stretch, to: engine.mainMixerNode, format: format)
+        let size = AVAudioFrameCount(block)
+        guard (try? engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: size)) != nil,
+              (try? engine.start()) != nil,
+              let out = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: size),
+              (try? engine.renderOffline(size, to: out)) == .success else { return 0 }
+        player.scheduleBuffer(tone)
+        player.play()
+        for index in 0..<(Int(tone.frameLength) / block) {
+            guard (try? engine.renderOffline(size, to: out)) == .success else { return 0 }
+            if let first = (0..<Int(out.frameLength)).first(where: { abs(out.floatChannelData![0][$0]) > 0.0001 }) {
+                return Double(index * block + first) / rate
+            }
+        }
+        return 0
     }
 
     /// With the deck away, nothing needs the song in memory if the phone is short of it.
@@ -219,6 +275,7 @@ final class KnobShiftTurntable: ObservableObject {
         scratch.grab(at: model.playbackTime, speed: wasPlaying ? 1 : 0)
         isActive = true
         watch()
+        measureDeckDelay()
     }
 
     private func comeBack() {
@@ -277,7 +334,10 @@ final class KnobShiftTurntable: ObservableObject {
         let last = max((model.nowPlaying?.duration ?? 0) - 0.5, 0)
         // Playing, the deck starts at the exact moment and point in the song the record will
         // have reached, and the record cuts out right then: one copy of the song throughout.
-        guard model.isPlaying, let handover = scratch.handover(after: Self.handoverLead, towards: 1) else {
+        // A little over the usual delay if the measurement hasn't come back yet: too early only
+        // overlaps a few more milliseconds, too late leaves a gap.
+        let deckDelay = deckDelays[speedUnitRate] ?? 0.085
+        guard model.isPlaying, let handover = scratch.handover(after: Self.handoverLead + deckDelay, towards: 1) else {
             let time = min(scratch.time, last)
             model.seek(to: time)
             scratch.fadeOut()
@@ -285,13 +345,17 @@ final class KnobShiftTurntable: ObservableObject {
             return
         }
         let time = min(handover.time, last)
-        scratch.cut(at: handover.host)
-        model.seek(to: time, at: AVAudioTime(hostTime: handover.host))
+        // The record fades out just under the deck's first moments, so no gap is left between them.
+        scratch.cut(at: handover.host + AVAudioTime.hostTime(forSeconds: Self.overlap))
+        // The deck starts early by its speed unit's delay, so its sound arrives right at the cut.
+        let early = min(AVAudioTime.hostTime(forSeconds: deckDelay), handover.host)
+        model.seek(to: time, at: AVAudioTime(hostTime: handover.host - early))
         model.log("VINYL", "The deck takes over at \(String(format: "%.2f", time))s.")
         // Once the cut has passed, the record stops working altogether, unless a hand came back.
         let request = scratch.requestCount
+        let wait = Self.handoverLead + deckDelay + 0.1
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.handoverLead + 0.1))
+            try? await Task.sleep(for: .seconds(wait))
             guard let self, self.scratch.requestCount == request else { return }
             self.scratch.fadeOut()
         }
@@ -336,6 +400,7 @@ final class KnobShiftTurntable: ObservableObject {
             model.releaseHold = { [weak self] in self?.releaseNow() }
             isActive = true
             watch()
+            measureDeckDelay()
             comeBack()
         } else {
             model.seek(to: time)
