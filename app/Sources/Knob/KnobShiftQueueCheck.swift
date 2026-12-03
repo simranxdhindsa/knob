@@ -60,6 +60,7 @@ enum KnobShiftQueueCheck {
         playNext()
         sorting()
         persistence()
+        library()
         print(failures == 0 ? "knobshift-queue-check: all ok" : "knobshift-queue-check: \(failures) FAIL")
     }
 
@@ -332,5 +333,41 @@ enum KnobShiftQueueCheck {
         let plain = model(list, playing: 2)
         plain.persistQueueNow()
         expect(UserDefaults.standard.stringArray(forKey: arrangedKey) == nil && !UserDefaults.standard.bool(forKey: mixKey), "with both off nothing extra is saved")
+    }
+
+    /// Liked Songs and the library list, in a scratch folder: hearts stick, a Spotify like
+    /// unhearted in Knob is hidden but comes back, and a song added on its own leaves the
+    /// playlist list once it has downloaded.
+    static func library() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("knob-library-check-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let likesFile = folder.appendingPathComponent("likes.json")
+        let likes = KnobShiftLikes(file: likesFile)
+        let spotify: Set<String> = ["fromSpotify"]
+        expect(!likes.isLiked("mine", spotify: spotify) && likes.isLiked("fromSpotify", spotify: spotify), "only Spotify likes start liked")
+        likes.toggle("mine", spotify: spotify)
+        likes.toggle("fromSpotify", spotify: spotify)
+        expect(likes.isLiked("mine", spotify: spotify) && !likes.isLiked("fromSpotify", spotify: spotify), "a heart likes a song, and unhearts a Spotify like in Knob")
+        let reread = KnobShiftLikes(file: likesFile)
+        expect(reread.isLiked("mine", spotify: spotify) && !reread.isLiked("fromSpotify", spotify: spotify), "likes are kept after a relaunch")
+        reread.toggle("fromSpotify", spotify: spotify)
+        reread.toggle("mine", spotify: spotify)
+        expect(reread.isLiked("fromSpotify", spotify: spotify) && !reread.isLiked("mine", spotify: spotify), "hearting a hidden Spotify like brings it back")
+
+        setenv("KNOB_SPOTIFY_ROOT", folder.path, 1)
+        defer { unsetenv("KNOB_SPOTIFY_ROOT") }
+        let id = "abcdefghijklmnopqrstuv"
+        let single = KnobShiftPlaylist(id: id, name: "One Song", link: "https://open.spotify.com/track/\(id)", kind: .song,
+                                       folderName: "One Song", spotifyOrder: [id], addedAt: Date())
+        let list = KnobShiftPlaylist(id: "list", name: "Mix", link: "https://open.spotify.com/playlist/list", kind: .playlist,
+                                     folderName: "Mix", spotifyOrder: [], addedAt: Date())
+        let model = KnobShiftModel(restoresQueue: false)
+        model.playlists = [single, list]
+        let songFolder = KnobShiftPlaylists.folder(for: single)
+        try? FileManager.default.createDirectory(at: songFolder, withIntermediateDirectories: true)
+        expect(model.libraryPlaylists.map(\.name) == ["One Song", "Mix"], "a song added on its own shows while it downloads")
+        FileManager.default.createFile(atPath: songFolder.appendingPathComponent("One Song - Artist [\(id)].m4a").path, contents: Data())
+        expect(model.libraryPlaylists.map(\.name) == ["Mix"], "once downloaded it leaves the playlists, and real playlists stay")
+        expect(model.allPlaylistSongs().map(\.id).contains(id), "and its song is in All Songs")
     }
 }
