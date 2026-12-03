@@ -214,7 +214,7 @@ If the same UI pattern is needed in 2+ places, extract it into `Components/`; ne
 | `HardwareFader` | Vertical fader for the dark screen, -1...1 with centre detent |
 | `SegmentedTabs` | **21st.dev Segmented Control** (halaska-studio, MIT) port: sliding thumb, arrow keys |
 | `PowerSwitch` | **21st.dev Switch** (serafimcloud) port: pill thumb, sliding gradient track, 250/125ms timing |
-| `PillMenu` | The only dropdown: native `Menu` styled as a recessed pill. Its label must be a single `Text`: a label made of several views (icon + text) got split into separate menu buttons and clicking the name opened an empty menu. Draw extra decoration (chevron, pill) outside the label with hit testing off |
+| `PillMenu` | The only dropdown, styled as a recessed pill. On the Mac it opens a `DropdownCard` popover: a native `Menu` in the menu bar panel greyed the pill and drew no menu at all on a click (macOS 27). On iPhone it is a native `Menu`. Its label must be a single `Text`: a label made of several views (icon + text) got split into separate menu buttons and clicking the name opened an empty menu. Draw extra decoration (chevron, pill) outside the label with hit testing off |
 | `RecessedPill`, `HardwareIconButton` | Pill background and small square icon button |
 | `InsetScreen` | Dark recessed screen with the level-driven orange glow |
 | `SpectrumView` | Live spectrum bars from the engine's 10 bands |
